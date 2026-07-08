@@ -14,8 +14,7 @@ class _Visitor extends RecursiveAstVisitor<void> {
 
     final arguments = expression.argumentList.arguments;
 
-    if (expression.staticType?.getDisplayString(withNullability: true) ==
-            _borderRadiusClassName &&
+    if (expression.staticType?.getDisplayString() == _borderRadiusClassName &&
         expression.constructorName.name?.name == _borderRadiusConstructorName &&
         arguments.length == 1) {
       final arg = arguments.first;
@@ -23,7 +22,8 @@ class _Visitor extends RecursiveAstVisitor<void> {
       if (arg is Literal) {
         _expressions.add(expression);
       } else if (arg is Identifier) {
-        final element = arg.staticElement;
+        final element = arg.element;
+        // ignore: deprecated_member_use
         if (element is PropertyAccessorElement && element.variable.isConst) {
           _expressions.add(expression);
         }

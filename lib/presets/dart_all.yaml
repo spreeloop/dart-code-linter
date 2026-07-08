@@ -35,7 +35,7 @@ dart_code_linter:
     - no-magic-number
     - no-object-declaration
     - prefer-async-await
-    - prefer-commenting-analyzer-ignores
+    - prefer-commenting-analyzer-ignores # This rule is deprecated. Since Dart 3.5.0 you can use https://dart.dev/tools/linter-rules/document_ignores instead.
     - prefer-conditional-expressions
     - prefer-correct-identifier-length
     - prefer-correct-test-file-name
@@ -47,6 +47,7 @@ dart_code_linter:
     - prefer-last
     - prefer-match-file-name
     - prefer-moving-to-variable
+    - prefer-named-record-fields
     - prefer-static-class
     - prefer-trailing-comma
     - tag-name
@@ -96,6 +97,7 @@ dart_code_linter:
     - avoid-long-records
     - match-positional-field-names-on-assignment
     - avoid-redundant-positional-field-name
+    - prefer-named-record-fields
     - avoid-nested-switch-expressions
     - avoid-bottom-type-in-patterns
     - avoid-explicit-pattern-field-name

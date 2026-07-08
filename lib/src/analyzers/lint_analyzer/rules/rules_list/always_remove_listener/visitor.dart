@@ -9,10 +9,10 @@ class _Visitor extends RecursiveAstVisitor<void> {
   void visitMethodDeclaration(MethodDeclaration node) {
     super.visitMethodDeclaration(node);
 
-    final parent = node.parent;
+    final parent = node.thisOrAncestorOfType<ClassDeclaration>();
     final body = node.body;
 
-    if (parent is! ClassDeclaration || body is! BlockFunctionBody) {
+    if (parent == null || body is! BlockFunctionBody) {
       return;
     }
 
@@ -64,13 +64,15 @@ class _Visitor extends RecursiveAstVisitor<void> {
   ) {
     for (final addedListener in addedListeners) {
       final target = addedListener.realTarget;
-      if (target is Identifier) {
+      final name = _targetName(target);
+      final element = _targetElement(target);
+      if (name != null) {
         _compareInvocation(
           addedListener,
           removedListeners,
           disposedListeners,
-          target.name,
-          target.staticElement,
+          name,
+          element,
         );
       }
     }
@@ -84,7 +86,7 @@ class _Visitor extends RecursiveAstVisitor<void> {
   ) {
     for (final addedListener in addedListeners) {
       final target = addedListener.realTarget;
-      final widgetType = widgetParameter.declaredElement?.type;
+      final widgetType = widgetParameter.declaredFragment?.element.type;
 
       if (target is PrefixedIdentifier &&
           _isRootWidget(target.prefix.staticType, widgetType)) {
@@ -101,7 +103,7 @@ class _Visitor extends RecursiveAstVisitor<void> {
           removedListeners,
           disposedListeners,
           targetName,
-          target.staticElement,
+          target.element,
         );
       } else if (target is Identifier) {
         _compareInvocation(
@@ -109,7 +111,7 @@ class _Visitor extends RecursiveAstVisitor<void> {
           removedListeners,
           disposedListeners,
           target.name,
-          target.staticElement,
+          target.element,
         );
       }
     }
@@ -120,19 +122,33 @@ class _Visitor extends RecursiveAstVisitor<void> {
     Iterable<MethodInvocation> removedListeners,
     Iterable<MethodInvocation> disposedListeners,
     String? targetName,
-    Element? staticElement,
+    Element? element,
   ) {
     final removedListener = removedListeners
-        .where((invocation) =>
-            _haveSameTargets(invocation, targetName, staticElement))
+        .where(
+          (invocation) => _haveSameTargets(
+            invocation,
+            targetName,
+            element,
+          ),
+        )
         .toList();
 
-    final haveNotSameCallbacks = !removedListener
-        .any((listener) => _haveSameCallbacks(addedListener, listener));
+    final haveNotSameCallbacks = !removedListener.any(
+      (listener) => _haveSameCallbacks(
+        addedListener,
+        listener,
+      ),
+    );
 
     final disposedListener = disposedListeners
-        .where((invocation) =>
-            _haveSameTargets(invocation, targetName, staticElement))
+        .where(
+          (invocation) => _haveSameTargets(
+            invocation,
+            targetName,
+            element,
+          ),
+        )
         .toList();
 
     if ((removedListener.isEmpty || haveNotSameCallbacks) &&
@@ -142,22 +158,21 @@ class _Visitor extends RecursiveAstVisitor<void> {
   }
 
   MethodDeclaration? _getDisposeMethodDeclaration(ClassDeclaration parent) =>
-      parent.members.firstWhereOrNull((member) =>
+      (parent.body as BlockClassBody).members.firstWhereOrNull((member) =>
               member is MethodDeclaration && member.name.lexeme == 'dispose')
           as MethodDeclaration?;
 
   bool _haveSameTargets(
     MethodInvocation removedListener,
     String? targetName,
-    Element? staticElement,
+    Element? element,
   ) {
     final removedTarget = removedListener.realTarget;
+    final removedName = _targetName(removedTarget);
+    final removedElement = _targetElement(removedTarget);
 
-    return removedTarget is Identifier &&
-        removedTarget.name == targetName &&
-        (removedTarget.staticElement == staticElement ||
-            removedTarget.staticElement?.declaration ==
-                staticElement?.declaration);
+    return removedName == targetName &&
+        _hasSameBaseElement(removedElement, element);
   }
 
   bool _haveSameCallbacks(
@@ -170,13 +185,36 @@ class _Visitor extends RecursiveAstVisitor<void> {
     return addedCallback is Identifier &&
         removedCallback is Identifier &&
         addedCallback.name == removedCallback.name &&
-        addedCallback.staticElement == removedCallback.staticElement;
+        _hasSameBaseElement(addedCallback.element, removedCallback.element);
   }
 
+  String? _targetName(Expression? target) {
+    if (target is Identifier) {
+      return target.name;
+    }
+    if (target is PropertyAccess) {
+      return '${target.target?.toSource()}.${target.propertyName.name}';
+    }
+
+    return null;
+  }
+
+  Element? _targetElement(Expression? target) {
+    if (target is Identifier) {
+      return target.element;
+    }
+    if (target is PropertyAccess) {
+      return target.propertyName.element;
+    }
+
+    return null;
+  }
+
+  bool _hasSameBaseElement(Element? a, Element? b) =>
+      a?.baseElement == b?.baseElement;
+
   bool _isRootWidget(DartType? type, DartType? rootType) =>
-      type != null &&
-      type.getDisplayString(withNullability: false) ==
-          rootType?.getDisplayString(withNullability: false);
+      type != null && type.getDisplayString() == rootType?.getDisplayString();
 }
 
 class _ListenableVisitor extends RecursiveAstVisitor<void> {

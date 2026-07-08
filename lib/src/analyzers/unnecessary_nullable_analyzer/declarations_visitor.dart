@@ -4,6 +4,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 
+import '../../utils/ast_compat.dart';
 import '../../utils/dart_types_utils.dart';
 import '../../utils/node_utils.dart';
 import '../../utils/suppression.dart';
@@ -72,21 +73,20 @@ class DeclarationsVisitor extends RecursiveAstVisitor<void> {
 
   bool _hasNullableParameters(Iterable<FormalParameter> parameters) =>
       parameters.any((parameter) {
-        final type = parameter.declaredElement?.type;
+        final type = parameter.declaredFragment?.element.type;
 
         return type != null &&
                 (isNullableType(type) &&
                     (!parameter.isOptional ||
                         parameter.isOptional && parameter.isRequired)) ||
-            (parameter is DefaultFormalParameter &&
-                parameter.defaultValue == null);
+            (parameter.isOptional && defaultParameterValue(parameter) == null);
       });
 
   void _getDeclarationElement(
     Declaration node,
     Iterable<FormalParameter> parameters,
   ) {
-    final element = node.declaredElement;
+    final element = node.declaredFragment?.element;
 
     if (element != null) {
       declarations[element] = parameters;

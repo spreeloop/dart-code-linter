@@ -3,6 +3,7 @@
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 
+import '../../../../../utils/ast_compat.dart';
 import '../../../../../utils/node_utils.dart';
 import '../../../lint_utils.dart';
 import '../../../models/internal_resolved_unit_result.dart';
@@ -38,10 +39,12 @@ class AvoidExpandedAsSpacerRule extends FlutterRule {
               rule: this,
               location: nodeLocation(node: expression, source: source),
               message: _issueMessage,
-              replacement: const Replacement(
-                comment: _replaceComment,
-                replacement: 'const Spacer()',
-              ),
+              replacements: [
+                const Replacement(
+                  comment: _replaceComment,
+                  replacement: 'const Spacer()',
+                ),
+              ],
             ))
         .toList(growable: false);
   }

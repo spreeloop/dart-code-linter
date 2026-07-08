@@ -4,6 +4,7 @@ import 'package:analyzer/dart/analysis/analysis_context.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 // ignore: implementation_imports
 import 'package:analyzer/src/dart/element/element.dart';
 import 'package:collection/collection.dart';
@@ -15,6 +16,7 @@ import '../../config_builder/models/analysis_options.dart';
 import '../../logger/logger.dart';
 import '../../reporters/models/reporter.dart';
 import '../../utils/analyzer_utils.dart';
+import '../../utils/ast_compat.dart';
 import '../../utils/dart_types_utils.dart';
 import '../../utils/flutter_types_utils.dart';
 import '../../utils/suppression.dart';
@@ -209,7 +211,7 @@ class UnnecessaryNullableAnalyzer {
     Iterable<FormalParameter> parameters,
   ) {
     final usages = invocationsUsage.elements[element];
-    final unit = element.thisOrAncestorOfType<CompilationUnitElement>();
+    final unit = element.firstFragment.libraryFragment?.element;
     if (usages == null || unit == null) {
       return null;
     }
@@ -221,9 +223,9 @@ class UnnecessaryNullableAnalyzer {
 
     for (final usage in usages) {
       final namedArguments =
-          usage.arguments.whereType<NamedExpression>().toList();
+          usage.arguments.where(isNamedArgument).toList();
       final notNamedArguments =
-          usage.arguments.whereNot((arg) => arg is NamedExpression).toList();
+          usage.arguments.whereNot(isNamedArgument).toList();
 
       for (final parameter in parameters) {
         final relatedArgument = _findRelatedArgument(
@@ -244,7 +246,7 @@ class UnnecessaryNullableAnalyzer {
       (parameter) =>
           !_shouldIgnoreWidgetKey(parameter) &&
           !markedParameters.contains(parameter) &&
-          isNullableType(parameter.declaredElement?.type),
+          isNullableType(parameter.declaredFragment?.element.type),
     );
 
     if (unnecessaryNullable.isEmpty) {
@@ -253,33 +255,38 @@ class UnnecessaryNullableAnalyzer {
 
     return _createUnnecessaryNullableIssue(
       element as ElementImpl,
-      unit,
       unnecessaryNullable,
     );
   }
 
-  Expression? _findRelatedArgument(
+  // AstNode, not Expression: analyzer 13 named args are not Expressions.
+  AstNode? _findRelatedArgument(
     FormalParameter parameter,
-    List<Expression> namedArguments,
-    List<Expression> notNamedArguments,
+    List<AstNode> namedArguments,
+    List<AstNode> notNamedArguments,
     List<FormalParameter> notNamedParameters,
   ) {
     if (parameter.isNamed) {
-      return namedArguments.firstWhereOrNull((arg) =>
-          arg is NamedExpression &&
-          arg.name.label.name == parameter.name?.lexeme);
+      return namedArguments.firstWhereOrNull((arg) {
+        final named = asNamedArgument(arg);
+        return named != null && named.name == parameter.name?.lexeme;
+      });
     }
 
     final parameterIndex = notNamedParameters.indexOf(parameter);
 
     return notNamedArguments
-        .whereNot((element) => element is NamedExpression)
+        .whereNot(isNamedArgument)
         .firstWhereIndexedOrNull((index, _) => index == parameterIndex);
   }
 
-  bool _shouldMarkParameterAsNullable(Expression argument) {
-    if (argument is NamedExpression) {
-      return _shouldMarkParameterAsNullable(argument.expression);
+  bool _shouldMarkParameterAsNullable(AstNode argument) {
+    final named = asNamedArgument(argument);
+    if (named != null) {
+      return _shouldMarkParameterAsNullable(named.expression);
+    }
+    if (argument is! Expression) {
+      return false;
     }
 
     final staticType = argument.staticType;
@@ -287,21 +294,22 @@ class UnnecessaryNullableAnalyzer {
     final isNullable = argument is NullLiteral ||
         (staticType != null &&
             // ignore: deprecated_member_use
-            (staticType.isDynamic || isNullableType(staticType)));
+            (staticType is DynamicType || isNullableType(staticType)));
 
     return isNullable;
   }
 
   UnnecessaryNullableIssue _createUnnecessaryNullableIssue(
     ElementImpl element,
-    CompilationUnitElement unit,
     Iterable<FormalParameter> parameters,
   ) {
-    final offset = element.codeOffset!;
-    final lineInfo = unit.lineInfo;
-    final offsetLocation = lineInfo.getLocation(offset);
+    final libraryFragment = element.firstFragment.libraryFragment;
 
-    final sourceUrl = element.source!.uri;
+    final offset = element.firstFragment.codeOffset!;
+    final lineInfo = libraryFragment?.lineInfo;
+    final offsetLocation = lineInfo?.getLocation(offset);
+
+    final sourceUrl = libraryFragment?.source.uri;
 
     return UnnecessaryNullableIssue(
       declarationName: element.displayName,
@@ -310,8 +318,8 @@ class UnnecessaryNullableAnalyzer {
       location: SourceLocation(
         offset,
         sourceUrl: sourceUrl,
-        line: offsetLocation.lineNumber,
-        column: offsetLocation.columnNumber,
+        line: offsetLocation?.lineNumber,
+        column: offsetLocation?.columnNumber,
       ),
     );
   }
@@ -321,7 +329,9 @@ class UnnecessaryNullableAnalyzer {
 
     if (closestDeclaration is ConstructorDeclaration) {
       return parameter.name?.lexeme == 'key' &&
-          isWidgetOrSubclass(closestDeclaration.declaredElement?.returnType);
+          isWidgetOrSubclass(
+            closestDeclaration.declaredFragment?.element.returnType,
+          );
     }
 
     return false;

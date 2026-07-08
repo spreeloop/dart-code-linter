@@ -20,7 +20,7 @@ class _Visitor extends RecursiveAstVisitor<void> {
 
   void _checkField(FieldDeclaration node, VariableDeclaration fieldVariable) {
     final fieldName = fieldVariable.name.lexeme;
-    final fieldType = fieldVariable.declaredElement?.type;
+    final fieldType = fieldVariable.declaredFragment?.element.type;
 
     if (!(fieldType != null &&
         fieldType.isDartCoreString &&
@@ -35,7 +35,7 @@ class _Visitor extends RecursiveAstVisitor<void> {
     final fieldInitValue = fieldInitializer.stringValue;
 
     final classDeclaration = node.thisOrAncestorOfType<ClassDeclaration>();
-    final className = classDeclaration?.name.lexeme;
+    final className = classDeclaration?.namePart.typeName.lexeme;
     if (className == null) {
       return;
     }

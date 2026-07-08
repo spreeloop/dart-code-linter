@@ -1,10 +1,9 @@
 // ignore_for_file: public_member_api_docs
 
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:collection/collection.dart';
 
+import '../../../../../utils/ast_compat.dart';
 import '../../../../../utils/node_utils.dart';
-import '../../../../../utils/object_extensions.dart';
 import '../../../lint_utils.dart';
 import '../../../models/internal_resolved_unit_result.dart';
 import '../../../models/issue.dart';
@@ -54,10 +53,12 @@ class PreferIntlNameRule extends IntlRule {
           rule: this,
           location: nodeLocation(node: issue.node, source: source),
           message: '$_notCorrectNameFailure $correction.',
-          replacement: Replacement(
-            comment: _notCorrectNameCorrectionComment,
-            replacement: correction,
-          ),
+          replacements: [
+            Replacement(
+              comment: _notCorrectNameCorrectionComment,
+              replacement: correction,
+            ),
+          ],
         );
       }),
       ...visitor.issues

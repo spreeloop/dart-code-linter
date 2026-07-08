@@ -89,9 +89,12 @@ class AnalyzeCommand extends BaseCommand {
   void _checkSeverity(Iterable<LintFileReport> lintAnalyzerResult) {
     if (hasIssueWithSeverity(lintAnalyzerResult, Severity.error)) {
       exit(3);
-    } else if ((argResults[FlagNames.fatalWarnings] as bool) &&
-        hasIssueWithSeverity(lintAnalyzerResult, Severity.warning)) {
-      exit(2);
+    } else {
+      checkFatalThreshold(
+          isFatal: argResults[FlagNames.fatalWarnings] as bool,
+          severity: Severity.warning,
+          threshold: argResults[FlagNames.fatalWarningsThreshold] as String?,
+          lintAnalyzerResult: lintAnalyzerResult);
     }
 
     final maximumAllowedLevel = MetricValueLevel.fromString(
@@ -103,11 +106,30 @@ class AnalyzeCommand extends BaseCommand {
       exit(2);
     }
 
-    if (((argResults[FlagNames.fatalPerformance] as bool) &&
-            hasIssueWithSeverity(lintAnalyzerResult, Severity.performance)) ||
-        ((argResults[FlagNames.fatalStyle] as bool) &&
-            hasIssueWithSeverity(lintAnalyzerResult, Severity.style))) {
-      exit(1);
+    checkFatalThreshold(
+        isFatal: argResults[FlagNames.fatalPerformance] as bool,
+        severity: Severity.performance,
+        threshold: argResults[FlagNames.fatalPerformanceThreshold] as String?,
+        lintAnalyzerResult: lintAnalyzerResult);
+    checkFatalThreshold(
+        isFatal: argResults[FlagNames.fatalStyle] as bool,
+        severity: Severity.style,
+        threshold: argResults[FlagNames.fatalStyleThreshold] as String?,
+        lintAnalyzerResult: lintAnalyzerResult);
+  }
+
+  void checkFatalThreshold({
+    required bool isFatal,
+    required Severity severity,
+    String? threshold,
+    required Iterable<LintFileReport> lintAnalyzerResult,
+  }) {
+    if (isFatal && hasIssueWithSeverity(lintAnalyzerResult, severity)) {
+      if (threshold == null ||
+          howManyIssueWithSeverity(lintAnalyzerResult, severity) >
+              num.parse(threshold)) {
+        exit(1);
+      }
     }
   }
 
@@ -194,6 +216,24 @@ class AnalyzeCommand extends BaseCommand {
         FlagNames.fatalWarnings,
         help: 'Treat warning level issues as fatal.',
         defaultsTo: true,
+      )
+      ..addOption(
+        FlagNames.fatalWarningsThreshold,
+        help: 'Number of warnings to treat as fatal.',
+        valueHelp: 'all',
+        defaultsTo: null,
+      )
+      ..addOption(
+        FlagNames.fatalPerformanceThreshold,
+        help: 'Number of performance issues to treat as fatal.',
+        valueHelp: 'all',
+        defaultsTo: null,
+      )
+      ..addOption(
+        FlagNames.fatalStyleThreshold,
+        help: 'Number of style issues to treat as fatal.',
+        valueHelp: 'all',
+        defaultsTo: null,
       );
   }
 }

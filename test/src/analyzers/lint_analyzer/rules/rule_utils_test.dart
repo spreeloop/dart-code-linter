@@ -16,7 +16,7 @@ void main() {
       () {
         const id = 'rule-id';
         final documentationUrl = Uri.parse(
-          'https://dcl.apps.bancolombia.com/rules/flutter/rule-id',
+          'https://dcl.apps.bancolombia.com/docs/rules/flutter/rule-id',
         );
         const severity = Severity.none;
 
@@ -44,7 +44,7 @@ void main() {
           location: codeLocation,
           message: message,
           verboseMessage: verboseMessage,
-          replacement: replacement,
+          replacements: [replacement],
         );
 
         expect(issue.ruleId, equals(id));
@@ -53,7 +53,8 @@ void main() {
         expect(issue.severity, equals(severity));
         expect(issue.message, equals(message));
         expect(issue.verboseMessage, equals(verboseMessage));
-        expect(issue.suggestion, equals(replacement));
+        expect(issue.suggestions?.first, equals(replacement));
+        expect(issue.suggestions?.length, equals(1));
       },
     );
 
@@ -72,7 +73,7 @@ void main() {
       expect(
         documentation(rule1).toString(),
         equals(
-          'https://dcl.apps.bancolombia.com/rules/flutter/$ruleId1',
+          'https://dcl.apps.bancolombia.com/docs/rules/flutter/$ruleId1',
         ),
       );
 

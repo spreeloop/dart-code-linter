@@ -49,18 +49,19 @@ class UnusedFilesVisitor extends GeneralizingAstVisitor<void> {
 
   String? _getAbsolutePath(UriBasedDirective node) {
     if (node is ImportDirective) {
-      // ignore: deprecated_member_use
-      return node.element2?.importedLibrary?.source.fullName;
+      final uri = node.libraryImport?.uri;
+
+      return uri is DirectiveUriWithLibrary ? uri.source.fullName : null;
     }
 
     if (node is ExportDirective) {
-      // ignore: deprecated_member_use
-      return node.element2?.exportedLibrary?.source.fullName;
+      final uri = node.libraryExport?.uri;
+
+      return uri is DirectiveUriWithLibrary ? uri.source.fullName : null;
     }
 
     if (node is PartDirective) {
-      // ignore: deprecated_member_use
-      final uri = node.element2?.uri;
+      final uri = node.partInclude?.uri;
       if (uri is DirectiveUriWithSource) {
         return uri.source.fullName;
       }

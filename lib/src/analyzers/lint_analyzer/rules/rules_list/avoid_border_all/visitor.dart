@@ -12,13 +12,12 @@ class _Visitor extends RecursiveAstVisitor<void> {
   void visitInstanceCreationExpression(InstanceCreationExpression expression) {
     super.visitInstanceCreationExpression(expression);
 
-    if (expression.staticType?.getDisplayString(withNullability: true) ==
-            _className &&
+    if (expression.staticType?.getDisplayString() == _className &&
         expression.constructorName.name?.name == _borderRadiusConstructorName) {
       var isAllConst = true;
 
       for (final argument in expression.argumentList.arguments) {
-        final arg = (argument as NamedExpression).expression;
+        final arg = asNamedArgument(argument)?.expression ?? argument;
         if (arg is Literal) {
           continue;
         } else if (arg is MethodInvocation ||
@@ -26,9 +25,12 @@ class _Visitor extends RecursiveAstVisitor<void> {
             arg is PropertyAccess) {
           isAllConst = false;
         } else if (arg is SimpleIdentifier) {
-          final element = arg.staticElement;
-          if (element is PropertyAccessorElement && !element.variable.isConst) {
-            isAllConst = false;
+          final element = arg.element;
+          if (element is PropertyAccessorElement) {
+            // ignore: deprecated_member_use
+            if (!element.variable.isConst) {
+              isAllConst = false;
+            }
           } else if (element is VariableElement && !element.isConst) {
             isAllConst = false;
           }

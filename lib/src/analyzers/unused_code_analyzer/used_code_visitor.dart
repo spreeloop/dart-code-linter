@@ -3,7 +3,6 @@
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
-import 'package:collection/collection.dart';
 
 import '../../utils/flutter_types_utils.dart';
 import 'models/file_elements_usage.dart';
@@ -18,21 +17,41 @@ class UsedCodeVisitor extends RecursiveAstVisitor<void> {
   @override
   void visitImportDirective(ImportDirective node) {
     if (node.configurations.isNotEmpty) {
-      final paths = node.configurations.map((config) {
-        final uri = config.resolvedUri;
+      final configPaths = node.configurations
+          .map((config) {
+            final uri = config.resolvedUri;
 
-        return (uri is DirectiveUriWithSource) ? uri.source.fullName : null;
-      }).whereNotNull();
-      // ignore: deprecated_member_use
-      final mainImport = node.element2?.importedLibrary?.source.fullName;
+            return (uri is DirectiveUriWithSource) ? uri.source.fullName : null;
+          })
+          .nonNulls
+          .toSet();
 
-      final allPaths = {if (mainImport != null) mainImport, ...paths};
+      final mainUriString = node.uri.stringValue;
+      final compilationUnit = node.root as CompilationUnit;
+      final declaredFragment = compilationUnit.declaredFragment;
+      final currentSource = declaredFragment?.source;
+
+      String? mainImport;
+      if (currentSource != null && mainUriString != null) {
+        try {
+          mainImport = currentSource.uri.resolve(mainUriString).toFilePath();
+        } on Object catch (_) {
+          final uri = node.libraryImport?.uri;
+          if (uri is DirectiveUriWithLibrary) {
+            mainImport = uri.library.firstFragment.source.fullName;
+          }
+        }
+      }
+
+      final allPaths = {if (mainImport != null) mainImport, ...configPaths};
 
       fileElementsUsage.conditionalElements.update(
         allPaths,
         (conditionalElements) => conditionalElements,
         ifAbsent: () => {},
       );
+
+      fileElementsUsage.conditionalFiles.addAll(configPaths);
     }
 
     super.visitImportDirective(node);
@@ -42,8 +61,11 @@ class UsedCodeVisitor extends RecursiveAstVisitor<void> {
   void visitExportDirective(ExportDirective node) {
     super.visitExportDirective(node);
 
-    // ignore: deprecated_member_use
-    final path = node.element2?.exportedLibrary?.source.fullName;
+    final uri = node.libraryExport?.uri;
+
+    final path = uri is DirectiveUriWithLibrary
+        ? uri.library.firstFragment.source.fullName
+        : null;
     if (path != null) {
       fileElementsUsage.exports.add(path);
     }
@@ -58,21 +80,21 @@ class UsedCodeVisitor extends RecursiveAstVisitor<void> {
 
   @override
   void visitBinaryExpression(BinaryExpression node) {
-    _recordIfExtensionMember(node.staticElement);
+    _recordIfExtensionMember(node.element);
 
     super.visitBinaryExpression(node);
   }
 
   @override
   void visitFunctionExpressionInvocation(FunctionExpressionInvocation node) {
-    _recordIfExtensionMember(node.staticElement);
+    _recordIfExtensionMember(node.element);
 
     super.visitFunctionExpressionInvocation(node);
   }
 
   @override
   void visitIndexExpression(IndexExpression node) {
-    _recordIfExtensionMember(node.staticElement);
+    _recordIfExtensionMember(node.element);
 
     super.visitIndexExpression(node);
   }
@@ -87,14 +109,55 @@ class UsedCodeVisitor extends RecursiveAstVisitor<void> {
   @override
   void visitPrefixExpression(PrefixExpression node) {
     _recordAssignmentTarget(node, node.operand);
-    _recordIfExtensionMember(node.staticElement);
+    _recordIfExtensionMember(node.element);
 
     super.visitPrefixExpression(node);
   }
 
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
-    _visitIdentifier(node, node.staticElement);
+    _visitIdentifier(node, node.element);
+  }
+
+  @override
+  void visitNamedType(NamedType node) {
+    if (_isUsedInWidgetStateClassDeclaration(node)) {
+      return;
+    }
+    _recordPrefixedElement(node.importPrefix, node.element);
+    super.visitNamedType(node);
+  }
+
+  void _recordPrefixedElement(
+    ImportPrefixReference? importPrefix,
+    Element? element,
+  ) {
+    if (element is MultiplyDefinedElement) {
+      for (final component in element.conflictingElements) {
+        _recordPrefixedElement(importPrefix, component);
+
+        return;
+      }
+    }
+
+    // Invalid code can use `importPrefix` as a named type;
+    if (element is PrefixElement) {
+      fileElementsUsage.prefixMap[element] ??= [];
+
+      return;
+    }
+
+    if (importPrefix != null) {
+      final prefixElement = importPrefix.element;
+      if (prefixElement is PrefixElement) {
+        final map = fileElementsUsage.prefixMap[prefixElement] ??= [];
+        if (element != null) {
+          map.add(element);
+        }
+      }
+    } else if (element != null) {
+      _recordUsedElement(element);
+    }
   }
 
   void _recordAssignmentTarget(
@@ -115,31 +178,26 @@ class UsedCodeVisitor extends RecursiveAstVisitor<void> {
 
   void _recordIfExtensionMember(Element? element) {
     if (element != null) {
-      // ignore: deprecated_member_use
-      final enclosingElement = element.enclosingElement3;
+      final enclosingElement = element.enclosingElement;
       if (enclosingElement is ExtensionElement) {
         _recordUsedExtension(enclosingElement);
       }
     }
   }
 
-  bool _recordConditionalElement(Element element) {
-    // ignore: deprecated_member_use
-    final elementPath = element.enclosingElement3?.source?.fullName;
+  void _recordConditionalElement(Element element) {
+    final elementPath = element
+        .enclosingElement?.firstFragment.libraryFragment?.source.fullName;
     if (elementPath == null) {
-      return false;
+      return;
     }
 
     final entries = fileElementsUsage.conditionalElements.entries;
     for (final conditionalElement in entries) {
       if (conditionalElement.key.contains(elementPath)) {
         conditionalElement.value.add(element);
-
-        return true;
       }
     }
-
-    return false;
   }
 
   /// Records use of a not prefixed [element].
@@ -175,13 +233,12 @@ class UsedCodeVisitor extends RecursiveAstVisitor<void> {
     }
 
     // Record elements that are imported with conditional imports
-    if (_recordConditionalElement(element)) {
-      return;
-    }
+    _recordConditionalElement(element);
 
-    // ignore: deprecated_member_use
-    final enclosingElement = element.enclosingElement3;
-    if (enclosingElement is CompilationUnitElement) {
+    final enclosingElement = element.enclosingElement;
+
+    if (enclosingElement is LibraryElement ||
+        enclosingElement is LibraryFragment) {
       _recordUsedElement(element);
     } else if (enclosingElement is ExtensionElement) {
       _recordUsedExtension(enclosingElement);
@@ -210,5 +267,17 @@ class UsedCodeVisitor extends RecursiveAstVisitor<void> {
 
     return grandGrandParent is NamedType &&
         isWidgetStateOrSubclass(grandGrandParent.type);
+  }
+
+  bool _isUsedInWidgetStateClassDeclaration(NamedType namedType) {
+    final parent = namedType.parent;
+    if (parent is TypeArgumentList) {
+      final grandParent = parent.parent;
+
+      return grandParent is NamedType &&
+          isWidgetStateOrSubclass(grandParent.type);
+    }
+
+    return false;
   }
 }

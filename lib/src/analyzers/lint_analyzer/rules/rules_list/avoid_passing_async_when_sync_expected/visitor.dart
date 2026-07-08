@@ -1,9 +1,9 @@
 part of 'avoid_passing_async_when_sync_expected_rule.dart';
 
 class _Visitor extends RecursiveAstVisitor<void> {
-  final _invalidArguments = <Expression>[];
+  final _invalidArguments = <AstNode>[];
 
-  Iterable<Expression> get invalidArguments => _invalidArguments;
+  Iterable<AstNode> get invalidArguments => _invalidArguments;
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
@@ -25,8 +25,9 @@ class _Visitor extends RecursiveAstVisitor<void> {
 
   void _handleInvalidArguments(ArgumentList arguments) {
     for (final argument in arguments.arguments) {
-      final argumentType = argument.staticType;
-      final parameterType = argument.staticParameterElement?.type;
+      final expression = unwrapArgumentExpression(argument);
+      final argumentType = expression?.staticType;
+      final parameterType = argument.correspondingParameter?.type;
       if (argumentType is FunctionType && parameterType is FunctionType) {
         if (argumentType.returnType.isDartAsyncFuture &&
             !_hasValidFutureType(parameterType.returnType)) {
@@ -39,7 +40,6 @@ class _Visitor extends RecursiveAstVisitor<void> {
   bool _hasValidFutureType(DartType type) =>
       type.isDartAsyncFuture ||
       type.isDartAsyncFutureOr ||
-      // ignore: deprecated_member_use
-      type.isDynamic ||
+      type is DynamicType ||
       type.isDartCoreObject;
 }

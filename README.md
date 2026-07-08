@@ -13,10 +13,7 @@ Dart Code Linter (DCL) is a powerful toolkit designed to enhance your developmen
 ## Installation
 
 ```sh
-$ dart pub add --dev dart_code_linter
-
-# or for a Flutter package
-$ flutter pub add --dev dart_code_linter
+dart pub add --dev dart_code_linter
 ```
 
 ## Basic configuration
@@ -88,11 +85,68 @@ dart_code_linter:
 
 ### Analyzer plugin
 
-DCL can be used as a plugin for the Dart `analyzer` [package](https://pub.dev/packages/analyzer) providing additional rules. All issues produced by rules or anti-patterns will be highlighted in IDE.
+DCL can be used as a plugin for the Dart `analyzer` [package](https://pub.dev/packages/analyzer) providing additional rules. All issues produced by rules or anti-patterns will be highlighted in the IDE.
 
-Rules that marked with 🛠 have auto-fixes available through the IDE context menu. VS Code example:
+Depending on your Dart SDK version, you can configure the plugin in two ways:
+
+#### 1. Analysis Server Plugin (Recommended for Dart >= 3.9)
+
+DCL supports the new Dart Analysis Server plugin protocol (`analysis_server_plugin`). To use it, add the plugin configuration under the top-level `plugins` key in your `analysis_options.yaml`:
+
+```yaml title="analysis_options.yaml"
+plugins:
+  dart_code_linter:
+    diagnostics:
+      avoid-dynamic: true
+      prefer-trailing-comma: true
+      # ... add other rule IDs to enable them
+```
+
+> [!NOTE]
+> Rules that require mandatory user-supplied configuration (such as `avoid-banned-imports` or `ban-name`) are not currently supported via the `analysis_server_plugin` protocol and should be configured using the legacy mechanism instead.
+
+#### 2. Legacy Analyzer Plugin (Dart < 3.9)
+
+Configure the plugin under `analyzer` in your `analysis_options.yaml`:
+
+```yaml title="analysis_options.yaml"
+analyzer:
+  plugins:
+    - dart_code_linter
+
+dart_code_linter:
+  rules:
+    - avoid-dynamic
+    - prefer-trailing-comma
+```
+
+Rules that are marked with 🛠 have auto-fixes available through the IDE context menu. VS Code example:
 
 ![VS Code example](https://github.com/bancolombia/dart-code-linter/blob/trunk/assets/quick-fixes.png)
+
+## Compatibility
+
+As DCL depends on the Dart `analyzer` package. The following table shows the compatible versions:
+
+| DCL Version       | Analyzer Version   | Dart SDK          |
+|-------------------|--------------------|-------------------|
+| 4.1.6             | >=10.0.0 <14.0.0   | >=3.5.0 <4.0.0   |
+| 4.1.5             | >=10.0.0 <14.0.0   | >=3.5.0 <4.0.0   |
+| 4.1.4             | >=10.0.0 <14.0.0   | >=3.5.0 <4.0.0   |
+| 4.1.3             | >=10.0.0 <14.0.0   | >=3.5.0 <4.0.0   |
+| 4.1.2             | >=10.0.0 <14.0.0   | >=3.5.0 <4.0.0   |
+| 4.1.1             | >=10.0.0 <14.0.0   | >=3.5.0 <4.0.0   |
+| 4.1.0             | >=10.0.0 <14.0.0   | >=3.5.0 <4.0.0   |
+| 4.0.5             | >=10.0.0 <13.0.0   | >=3.5.0 <4.0.0   |
+| 4.0.4             | >=10.0.0 <13.0.0   | >=3.5.0 <4.0.0   |
+| 4.0.3             | >=10.0.0 <13.0.0   | >=3.5.0 <4.0.0   |
+| 4.0.2             | >=10.0.0 <13.0.0   | >=3.5.0 <4.0.0   |
+| 4.0.1             | >=10.0.0 <13.0.0   | >=3.5.0 <4.0.0   |
+| 4.0.0             | >=11.0.0 <12.0.0   | >=3.5.0 <4.0.0   |
+| >=3.2.0 <4.0.0    | ^8.0.0             | >=3.4.0 <4.0.0   |
+| >=3.0.0 <3.2.0    | ^7.4.1             | >=3.4.0 <4.0.0   |
+| >=2.0.0 <3.0.0    | ^6.0.0             | >=3.0.0 <4.0.0   |
+
 
 
 ### CLI
@@ -119,9 +173,6 @@ Reports code metrics, rules and anti-patterns violations. To execute the command
 
 ```sh
 $ dart run dart_code_linter:metrics analyze lib
-
-# or for a Flutter package
-$ flutter pub run dart_code_linter:metrics analyze lib
 ```
 
 It will produce a result in one of the format:
@@ -140,9 +191,6 @@ Checks unnecessary nullable parameters in functions, methods, constructors. To e
 
 ```sh
 $ dart run dart_code_linter:metrics check-unnecessary-nullable lib
-
-# or for a Flutter package
-$ flutter pub run dart_code_linter:metrics check-unnecessary-nullable lib
 ```
 
 It will produce a result in one of the format:
@@ -158,9 +206,6 @@ Checks unused `*.dart` files. To execute the command, run
 
 ```sh
 $ dart run dart_code_linter:metrics check-unused-files lib
-
-# or for a Flutter package
-$ flutter pub run dart_code_linter:metrics check-unused-files lib
 ```
 
 It will produce a result in one of the format:
@@ -192,9 +237,6 @@ To execute the command, run
 
 ```sh
 $ dart run dart_code_linter:metrics check-unused-l10n lib
-
-# or for a Flutter package
-$ flutter pub run dart_code_linter:metrics check-unused-l10n lib
 ```
 
 It will produce a result in one of the format:
@@ -209,9 +251,6 @@ Checks unused code in `*.dart` files. To execute the command, run
 
 ```sh
 $ dart run dart_code_linter:metrics check-unused-code lib
-
-# or for a Flutter package
-$ flutter pub run dart_code_linter:metrics check-unused-code lib
 ```
 
 It will produce a result in one of the format:

@@ -1,5 +1,9 @@
 include: package:lints/recommended.yaml
 
+plugins:
+  dart_code_linter: 
+    path: .
+
 analyzer:
   exclude:
     - test/resources/*
@@ -13,75 +17,6 @@ analyzer:
     strict-casts: true
     strict-inference: true
     strict-raw-types: true
-  plugins:
-    - dart_code_linter
-
-dart_code_linter:
-  anti-patterns:
-    - long-method
-    - long-parameter-list
-  metrics:
-    cyclomatic-complexity: 20
-    maintainability-index: 50
-    maximum-nesting: 5
-    number-of-parameters: 5
-    source-lines-of-code: 50
-    technical-debt:
-      threshold: 16
-      todo-cost: 4
-      ignore-cost: 8
-      ignore-for-file-cost: 16
-      as-dynamic-cost: 16
-      deprecated-annotations-cost: 2
-      file-nullsafety-migration-cost: 2
-      unit-type: "hours"
-  metrics-exclude:
-    - test/src/analyzer_plugin/**
-    - test/src/analyzers/**
-    - test/src/cli/**
-    - test/src/config_builder/**
-    - test/src/helpers/**
-    - test/src/reporters/**
-    - test/src/utils/**
-    - test/resources/*
-    - test/*
-  rules:
-    - avoid-collection-methods-with-unrelated-types
-    - avoid-dynamic:
-        exclude:
-          - test/**
-    - avoid-global-state
-    - avoid-late-keyword:
-        exclude:
-          - test/**
-    - avoid-missing-enum-constant-in-map
-    - avoid-unnecessary-type-assertions
-    - avoid-unnecessary-type-casts
-    - avoid-unused-parameters
-    - binary-expression-operand-order
-    - double-literal-format
-    - newline-before-return
-    - no-boolean-literal-compare
-    - no-empty-block
-    - no-equal-then-else
-    - no-object-declaration
-    - prefer-async-await
-    - prefer-conditional-expressions
-    - prefer-correct-identifier-length:
-        exceptions:
-          - id
-          - ok
-    - prefer-correct-type-name:
-        max-length: 44
-    - prefer-first
-    - prefer-last
-    - prefer-match-file-name:
-        exclude:
-          - test/**
-    - prefer-moving-to-variable:
-        exclude:
-          - test/**
-    - prefer-trailing-comma
 
 linter:
   rules:
@@ -108,8 +43,6 @@ linter:
     #    - avoid_print
     - avoid_private_typedef_functions
     #    - avoid_redundant_argument_values
-    - avoid_returning_null
-    - avoid_returning_null_for_future
     - avoid_returning_this
     - avoid_setters_without_getters
     - avoid_slow_async_io
@@ -145,7 +78,6 @@ linter:
     - omit_local_variable_types
     #    - one_member_abstracts
     - only_throw_errors
-    - package_api_docs
     - parameter_assignments
     - prefer_asserts_in_initializer_lists
     - prefer_asserts_with_message
@@ -187,7 +119,6 @@ linter:
     - unnecessary_parenthesis
     - unnecessary_raw_strings
     - unnecessary_statements
-    - unsafe_html
     #    - use_build_context_synchronously
     #    - use_decorated_box
     #    - use_full_hex_values_for_flutter_colors

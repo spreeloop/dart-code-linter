@@ -5,6 +5,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:collection/collection.dart';
 
+import '../../../../../utils/ast_compat.dart';
 import '../../../../../utils/dart_types_utils.dart';
 import '../../../../../utils/node_utils.dart';
 import '../../../lint_utils.dart';
@@ -42,10 +43,12 @@ class PreferIterableOfRule extends DartRule {
               rule: this,
               location: nodeLocation(node: expression, source: source),
               message: _warningMessage,
-              replacement: Replacement(
-                comment: _replaceComment,
-                replacement: expression.toString().replaceAll('.from', '.of'),
-              ),
+              replacements: [
+                Replacement(
+                  comment: _replaceComment,
+                  replacement: expression.toString().replaceAll('.from', '.of'),
+                ),
+              ],
             ))
         .toList(growable: false);
   }

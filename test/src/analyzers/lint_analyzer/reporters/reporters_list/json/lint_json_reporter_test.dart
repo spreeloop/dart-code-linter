@@ -17,6 +17,7 @@ void main() {
 
     setUp(() {
       output = IOSinkMock();
+      when(output.close).thenAnswer((_) async => null);
     });
 
     test('empty report', () {
@@ -72,10 +73,12 @@ void main() {
             'severity': 'warning',
             'message': 'simple message',
             'verboseMessage': 'verbose message',
-            'suggestion': {
-              'comment': 'replacement comment',
-              'replacement': 'function body',
-            },
+            'suggestions': [
+              {
+                'comment': 'replacement comment',
+                'replacement': 'function body',
+              }
+            ]
           },
         ]),
       );
@@ -119,6 +122,7 @@ void main() {
           'violations': 2,
         }),
       );
+      verify(output.close).called(1);
     });
   });
 }

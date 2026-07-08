@@ -18,19 +18,24 @@ class _Visitor extends GeneralizingAstVisitor<void> {
       return;
     }
 
-    final fieldNames = node.members
+    final body = node.body;
+    if (body is! BlockClassBody) {
+      return;
+    }
+
+    final fieldNames = body.members
         .whereType<FieldDeclaration>()
         .whereNot((field) => field.isStatic)
         .map((declaration) =>
             declaration.fields.variables.firstOrNull?.name.lexeme)
-        .whereNotNull()
+        .nonNulls
         .toSet();
 
     if (isMixin) {
       fieldNames.addAll(_getParentFields(classType));
     }
 
-    final props = node.members.firstWhereOrNull((declaration) =>
+    final props = body.members.firstWhereOrNull((declaration) =>
         declaration is MethodDeclaration &&
         declaration.isGetter &&
         declaration.name.lexeme == 'props') as MethodDeclaration?;
@@ -60,8 +65,7 @@ class _Visitor extends GeneralizingAstVisitor<void> {
   }
 
   Set<String> _getParentFields(DartType? classType) {
-    // ignore: deprecated_member_use
-    final element = classType?.element2;
+    final element = classType?.element;
     if (element is! ClassElement) {
       return {};
     }
@@ -74,7 +78,7 @@ class _Visitor extends GeneralizingAstVisitor<void> {
               !field.isPrivate &&
               field.name != 'hashCode',
         )
-        .map((field) => field.name)
+        .map((field) => field.name ?? '')
         .toSet();
   }
 
@@ -84,17 +88,16 @@ class _Visitor extends GeneralizingAstVisitor<void> {
   bool _isSubclassOfEquatable(DartType? type) =>
       type is InterfaceType && type.allSupertypes.any(_isEquatable);
 
-  bool _isEquatable(DartType? type) =>
-      type?.getDisplayString(withNullability: false) == 'Equatable';
+  bool _isEquatable(DartType? type) => type?.getDisplayString() == 'Equatable';
 
   bool _isEquatableMixin(DartType? type) =>
       // ignore: deprecated_member_use
-      type?.element2 is MixinElement &&
-      type?.getDisplayString(withNullability: false) == 'EquatableMixin';
+      type?.element is MixinElement &&
+      type?.getDisplayString() == 'EquatableMixin';
 
   bool _isSubclassOfEquatableMixin(DartType? type) {
     // ignore: deprecated_member_use
-    final element = type?.element2;
+    final element = type?.element;
 
     return element is ClassElement && element.mixins.any(_isEquatableMixin);
   }
